@@ -109,6 +109,9 @@ falta, e onde ajuda é bem-vinda:
 - Melhorar a detecção de duplicata pra casos ambíguos (hoje eles ficam
   como conversas separadas, sem tentativa automática).
 - Uma interface (CLI mais amigável, ou um app) por cima dos scripts atuais.
+- Uma versão para Android. Hoje o método é só de iPhone para iPhone: o
+  Android guarda o WhatsApp em outro banco (`msgstore.db`), com outro
+  formato de backup.
 
 Abra uma issue ou PR. Este projeto nasceu de uma necessidade pessoal, mas
 o problema claramente não é só meu — se ele te ajudou, um comentário ou

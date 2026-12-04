@@ -16,6 +16,10 @@ iOS backup.
 This repository documents a method that works end to end, validated on a
 real case and restored successfully, and ships the scripts that do it.
 
+**iPhone to iPhone only.** Android keeps WhatsApp in a different database
+(`msgstore.db`) with its own backup format, so it is not supported. An
+Android port would be a welcome contribution.
+
 > [!IMPORTANT]
 > This is reverse engineering of an undocumented format. It is not affiliated
 > with Apple or WhatsApp/Meta. It worked on the tested case (iOS 26.x, regular
@@ -98,6 +102,7 @@ The method is validated end to end on one real case. Help is welcome with:
 - Better duplicate detection for ambiguous chats (today they stay separate).
 - A friendlier interface (CLI or app) on top of the scripts.
 - English translations of the method notes.
+- An Android version (`msgstore.db`).
 
 Open an issue or a pull request. If this saved your chats, a star or a note
 in an issue is appreciated.
