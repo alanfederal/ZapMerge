@@ -1,0 +1,15 @@
+__pycache__/
+*.pyc
+*.sqlite
+*.db
+.DS_Store
+Thumbs.db
+.obsidian/
+
+# Casos reais: dados pessoais, nunca entram no git
+caso-*/
+
+# Notas internas do cofre (Obsidian), não fazem parte do projeto público
+CLAUDE.md
+index.md
+log.md
