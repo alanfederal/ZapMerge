@@ -14,9 +14,9 @@ WhatsApp Business no meio do caminho)? Não existe função oficial da Apple
 ou do WhatsApp pra juntar os dois — a única forma é editar diretamente o
 banco de dados que vive dentro do backup criptografado do iOS.
 
-Este repositório documenta um método que funciona de ponta a ponta pra
-isso — validado com um caso real, restaurado com sucesso — e disponibiliza
-os scripts.
+Este repositório documenta um método restaurado com sucesso num caso real e
+disponibiliza os scripts. Um problema segue em aberto: veja
+[Limitação conhecida](#limitação-conhecida).
 
 > [!IMPORTANT]
 > Isto é engenharia reversa de um formato não documentado. Não é afiliado
@@ -98,10 +98,19 @@ ZapMerge/
 └── scripts/    ← os scripts Python, parametrizados
 ```
 
+## Limitação conhecida
+
+Meses depois da restauração, o aparelho do caso testado mostra duas
+conversas para a mesma pessoa: a antiga e a atual. A causa não está
+confirmada; a suspeita principal é a passagem do WhatsApp do número de
+telefone para a identidade `@lid`. O `merge_dedup.py` agora imprime uma
+linha `REVISAR` para cada conversa unida só pelo nome ou que ficou sem par.
+Detalhes em [`metodo/bugs-encontrados.md`](metodo/bugs-encontrados.md).
+
 ## Status e como contribuir
 
-O método está validado — funcionou de ponta a ponta num caso real. O que
-falta, e onde ajuda é bem-vinda:
+O método foi restaurado num caso real, com a limitação acima. O que falta,
+e onde ajuda é bem-vinda:
 
 - Testar com outras versões de iOS/WhatsApp e reportar diferenças de
   schema.

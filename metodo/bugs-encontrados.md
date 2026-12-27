@@ -11,8 +11,8 @@ status: validado
 
 O achado técnico central deste projeto. Cada linha aqui custou uma
 restauração real num iPhone pra ser descoberta — validação de SQLite
-(integridade, contagem, ausência de órfão) **não pegou nenhum destes três
-últimos**.
+(integridade, contagem, ausência de órfão) **não pegou nenhum dos três
+primeiros**. O quarto apareceu depois, num teste com bancos fictícios.
 
 > [!IMPORTANT]
 > **Lição principal**
@@ -108,6 +108,40 @@ final, sem exceção, como `MAX(ZSORT) + 1`.
 **Severidade:** grave — mensagens novas ficam com posição/data
 inconsistente na conversa, mesmo a conversa já estando "corrigida" pelo
 Bug 2.
+
+---
+
+## Bug 4 — duas conversas recentes unidas na mesma conversa antiga
+
+**Sintoma:** o mesmo contato aparece no banco recente com duas conversas,
+uma pelo número (`@s.whatsapp.net`) e outra pelo `@lid`. As duas são unidas
+à mesma conversa antiga, mas cada uma era renumerada do mesmo ponto: as
+mensagens novas ficavam com `ZSORT` repetido, e a conversa podia mostrar
+como última mensagem uma que não era a mais recente.
+
+**Como foi descoberto:** em 27/12/2026, por `scripts/test_merge_dedup.py`,
+com bancos fictícios. Não se sabe se ocorreu no caso real.
+
+**Correção:** renumerar por conversa de destino, juntando as origens em
+ordem de data, e tratar por último a conversa recente mais nova. A checagem
+`ZSORT repeated among new messages` deve dar 0.
+
+---
+
+## Em aberto — o contato volta a ter duas conversas
+
+Meses depois da restauração do caso testado, o uso diário mostrou duas
+conversas por pessoa: a antiga e a atual. A causa não está confirmada. Há
+duas hipóteses:
+
+1. A conversa unida fica com o JID antigo, pelo número. Se o WhatsApp passa
+   a endereçar o contato pelo `@lid`, pode abrir outra conversa.
+2. A conversa `@lid` cujo nome não bate com o da antiga entra separada. O
+   script agora avisa (`REVISAR`), mas não une sozinho.
+
+Para decidir, é preciso comparar os `ZCONTACTJID` e as datas das duas
+conversas num backup feito depois do problema. Trocar o JID da conversa
+unida sem testar num aparelho não é recomendado.
 
 ---
 

@@ -67,6 +67,11 @@ print('dates:', con.execute("select datetime(min(ZMESSAGEDATE)+978307200,'unixep
 print('duplicated contactjids (fora @status):', con.execute(
     "select count(*) from (select ZCONTACTJID from ZWACHATSESSION where ZCONTACTJID is not null and ZCONTACTJID != '' and ZCONTACTJID not like '%@status' group by ZCONTACTJID having count(*)>1)"
 ).fetchone()[0])
+# O mesmo contato pode ter duas conversas com JID diferente (número e @lid);
+# a checagem acima não vê isso. Homônimos também aparecem aqui: conferir à mão.
+print('same name in phone + @lid chats (REVISAR):', con.execute(
+    "select count(*) from (select ZPARTNERNAME from ZWACHATSESSION where coalesce(ZPARTNERNAME,'') != '' group by ZPARTNERNAME having sum(ZCONTACTJID like '%@s.whatsapp.net') > 0 and sum(ZCONTACTJID like '%@lid') > 0)"
+).fetchone()[0])
 
 for name, tb, col, rt in [
     ('msg_chat', 'ZWAMESSAGE', 'ZCHATSESSION', 'ZWACHATSESSION'),

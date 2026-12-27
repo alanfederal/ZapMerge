@@ -18,7 +18,6 @@ import getpass
 import os
 import pathlib
 import sys
-import sqlite3 as _sqlite3  # noqa: F401 (mantido explícito por clareza)
 
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
 from lib_ios_backup_crypto import (  # noqa: E402

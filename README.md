@@ -13,8 +13,9 @@ through WhatsApp Business). Neither Apple nor WhatsApp offers a way to combine
 them. The only route is to edit the database that lives inside the encrypted
 iOS backup.
 
-This repository documents a method that works end to end, validated on a
-real case and restored successfully, and ships the scripts that do it.
+This repository documents a method that was restored successfully on one
+real case, and ships the scripts that do it. One problem is still open: see
+[Known limitation](#known-limitation).
 
 **iPhone to iPhone only.** Android keeps WhatsApp in a different database
 (`msgstore.db`) with its own backup format, so it is not supported. An
@@ -93,9 +94,19 @@ The detailed method notes are in Portuguese for now. Translations are welcome.
 `scripts/lib_ios_backup_crypto.py` is a standalone module for opening and
 re-encrypting iOS backups, useful beyond WhatsApp.
 
+## Known limitation
+
+Months after the restore, the tested phone shows two chats for the same
+person: the old one and the current one. The cause is not confirmed; the
+likely suspect is WhatsApp's move from phone numbers to `@lid` identities.
+`merge_dedup.py` now prints a `REVISAR` (review) line for every chat it
+joined by name only or could not match. Details in
+[`metodo/bugs-encontrados.md`](metodo/bugs-encontrados.md).
+
 ## Status and contributing
 
-The method is validated end to end on one real case. Help is welcome with:
+The method was restored on one real case, with the limitation above. Help is
+welcome with:
 
 - Testing other iOS and WhatsApp versions and reporting schema differences.
 - Handling WhatsApp Business ↔ regular WhatsApp more robustly.

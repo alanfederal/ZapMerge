@@ -65,6 +65,8 @@ OUT_DB = pathlib.Path(r'C:\caminho\para\saida\ChatStorage.sqlite')
 # --------------------------------------------------------------------------
 
 sys.stdout.reconfigure(encoding='utf-8')
+if OUT_DB.resolve() in (OLD_DB.resolve(), NEW_DB.resolve()):
+    sys.exit('OUT_DB não pode ser um dos bancos de entrada: ele seria apagado.')
 OUT_DB.parent.mkdir(parents=True, exist_ok=True)
 if OUT_DB.exists():
     OUT_DB.unlink()
@@ -94,20 +96,29 @@ def placeholders(vals):
     return ','.join('?' * len(vals))
 
 
+def collect_in(sql, ids):
+    """collect() em lotes: o SQLite limita o número de variáveis por consulta."""
+    ids = list(ids)
+    found = set()
+    for i in range(0, len(ids), 500):
+        chunk = ids[i:i + 500]
+        found |= collect(sql % placeholders(chunk), chunk)
+    return found
+
+
 # Junta tudo que essas mensagens novas referenciam: mídia, infos de entrega,
 # data items, e as conversas/membros de grupo que elas pertencem.
-sel_media = collect('select ZMEDIAITEM from src.ZWAMESSAGE where Z_PK in (%s)' % placeholders(sel_msg), sel_msg)
-sel_media |= collect('select Z_PK from src.ZWAMEDIAITEM where ZMESSAGE in (%s)' % placeholders(sel_msg), sel_msg)
-sel_info = collect('select ZMESSAGEINFO from src.ZWAMESSAGE where Z_PK in (%s)' % placeholders(sel_msg), sel_msg)
-sel_info |= collect('select Z_PK from src.ZWAMESSAGEINFO where ZMESSAGE in (%s)' % placeholders(sel_msg), sel_msg)
-sel_data = collect('select Z_PK from src.ZWAMESSAGEDATAITEM where ZMESSAGE in (%s)' % placeholders(sel_msg), sel_msg)
-sel_chat = collect('select ZCHATSESSION from src.ZWAMESSAGE where Z_PK in (%s)' % placeholders(sel_msg), sel_msg)
-sel_chat |= collect('select ZLASTSESSION from src.ZWAMESSAGE where Z_PK in (%s)' % placeholders(sel_msg), sel_msg)
-sel_groupmember = collect('select ZGROUPMEMBER from src.ZWAMESSAGE where Z_PK in (%s)' % placeholders(sel_msg), sel_msg)
+sel_media = collect_in('select ZMEDIAITEM from src.ZWAMESSAGE where Z_PK in (%s)', sel_msg)
+sel_media |= collect_in('select Z_PK from src.ZWAMEDIAITEM where ZMESSAGE in (%s)', sel_msg)
+sel_info = collect_in('select ZMESSAGEINFO from src.ZWAMESSAGE where Z_PK in (%s)', sel_msg)
+sel_info |= collect_in('select Z_PK from src.ZWAMESSAGEINFO where ZMESSAGE in (%s)', sel_msg)
+sel_data = collect_in('select Z_PK from src.ZWAMESSAGEDATAITEM where ZMESSAGE in (%s)', sel_msg)
+sel_chat = collect_in('select ZCHATSESSION from src.ZWAMESSAGE where Z_PK in (%s)', sel_msg)
+sel_chat |= collect_in('select ZLASTSESSION from src.ZWAMESSAGE where Z_PK in (%s)', sel_msg)
+sel_groupmember = collect_in('select ZGROUPMEMBER from src.ZWAMESSAGE where Z_PK in (%s)', sel_msg)
 if sel_groupmember:
-    gm = list(sel_groupmember)
-    sel_chat |= collect('select ZCHATSESSION from src.ZWAGROUPMEMBER where Z_PK in (%s)' % placeholders(gm), gm)
-    sel_chat |= collect('select ZRECENTGROUPCHAT from src.ZWAGROUPMEMBER where Z_PK in (%s)' % placeholders(gm), gm)
+    sel_chat |= collect_in('select ZCHATSESSION from src.ZWAGROUPMEMBER where Z_PK in (%s)', sel_groupmember)
+    sel_chat |= collect_in('select ZRECENTGROUPCHAT from src.ZWAGROUPMEMBER where Z_PK in (%s)', sel_groupmember)
 
 
 def norm(s):
@@ -141,7 +152,8 @@ for r in old_sessions:
 chat_existing_map = {}  # Z_PK (recente) -> Z_PK (antigo, sobrevive)
 exact_count = name_count = 0
 if sel_chat:
-    src_chats = [dict(r) for r in con.execute('select Z_PK,ZCONTACTJID,ZPARTNERNAME,ZLASTMESSAGEDATE from src.ZWACHATSESSION where Z_PK in (%s)' % placeholders(list(sel_chat)), list(sel_chat))]
+    # A mais recente por último: se duas viram uma, valem o nome e a última mensagem dela.
+    src_chats = [dict(r) for r in con.execute('select Z_PK,ZCONTACTJID,ZPARTNERNAME,ZLASTMESSAGEDATE from src.ZWACHATSESSION where Z_PK in (%s) order by ZLASTMESSAGEDATE' % placeholders(list(sel_chat)), list(sel_chat))]
     for r in src_chats:
         jid = r['ZCONTACTJID'] or ''
         nm = norm(r['ZPARTNERNAME'])
@@ -151,6 +163,9 @@ if sel_chat:
         elif jid.endswith('@lid') and nm and len(name_map[nm]) == 1:
             chat_existing_map[r['Z_PK']] = name_map[nm][0]['Z_PK']
             name_count += 1
+            print('REVISAR unida só pelo nome:', r['ZPARTNERNAME'], jid, '->', name_map[nm][0]['ZCONTACTJID'])
+        elif jid.endswith('@lid'):
+            print('REVISAR @lid sem par, vai entrar como conversa separada:', r['ZPARTNERNAME'], jid)
 print('chat existing map exact', exact_count, 'name', name_count)
 sel_chat_insert = sel_chat - set(chat_existing_map.keys())
 
@@ -174,19 +189,11 @@ sel_groupmember_insert = sel_groupmember - set(gm_existing_map.keys())
 sel_groupinfo = set()
 sel_props = set()
 if sel_chat_insert:
-    ch = list(sel_chat_insert)
-    sel_groupinfo |= collect('select ZGROUPINFO from src.ZWACHATSESSION where Z_PK in (%s)' % placeholders(ch), ch)
-    sel_props |= collect('select ZPROPERTIES from src.ZWACHATSESSION where Z_PK in (%s)' % placeholders(ch), ch)
-sel_vcard = set()
-if sel_media:
-    mi = list(sel_media)
-    sel_vcard |= collect('select Z_PK from src.ZWAVCARDMENTION where ZMEDIAITEM in (%s)' % placeholders(mi), mi)
+    sel_groupinfo |= collect_in('select ZGROUPINFO from src.ZWACHATSESSION where Z_PK in (%s)', sel_chat_insert)
+    sel_props |= collect_in('select ZPROPERTIES from src.ZWACHATSESSION where Z_PK in (%s)', sel_chat_insert)
+sel_vcard = collect_in('select Z_PK from src.ZWAVCARDMENTION where ZMEDIAITEM in (%s)', sel_media)
 contact_jids = [r[0] for r in con.execute('select ZCONTACTJID from src.ZWACHATSESSION where Z_PK in (%s)' % placeholders(list(sel_chat)), list(sel_chat)) if r[0]] if sel_chat else []
-sel_profilepic = set()
-for i in range(0, len(contact_jids), 500):
-    chunk = contact_jids[i:i + 500]
-    if chunk:
-        sel_profilepic |= collect('select Z_PK from src.ZWAPROFILEPICTUREITEM where ZJID in (%s)' % placeholders(chunk), chunk)
+sel_profilepic = collect_in('select Z_PK from src.ZWAPROFILEPICTUREITEM where ZJID in (%s)', contact_jids)
 
 selections = {
     'ZWACHATPROPERTIES': sel_props,
@@ -348,10 +355,16 @@ print('FIX1 partner name updates', name_updates, 'group info updates', group_inf
 # ---------------------------------------------------------------------------
 sort_fix_chats = 0
 sort_fix_msgs = 0
+src_by_dst = collections.defaultdict(list)
 for src_chat, dst_chat in chat_existing_map.items():
+    src_by_dst[dst_chat].append(src_chat)
+for dst_chat, src_list in src_by_dst.items():
+    # O mesmo contato pode ter duas conversas no banco recente (número e @lid).
+    # Os ZSORT delas não são comparáveis entre si; aí a ordem é pela data.
+    sort_by = 'ZSORT' if len(src_list) == 1 else 'ZMESSAGEDATE, ZSORT'
     migrated = con.execute(
-        'select Z_PK, ZSORT from src.ZWAMESSAGE where ZCHATSESSION=? and ZMESSAGEDATE > ? order by ZSORT asc',
-        (src_chat, cutoff)
+        f'select Z_PK, ZSORT from src.ZWAMESSAGE where ZCHATSESSION in ({placeholders(src_list)}) and ZMESSAGEDATE > ? order by {sort_by}',
+        (*src_list, cutoff)
     ).fetchall()
     if not migrated:
         continue
@@ -428,6 +441,7 @@ collisions = con.execute("""
     )
 """, {'cutoff': cutoff}).fetchone()[0]
 print('ZSORT collisions remaining', collisions)
+print('ZSORT repeated among new messages', con.execute('select count(*) from (select 1 from ZWAMESSAGE where ZMESSAGEDATE > ? and ZCHATSESSION is not null group by ZCHATSESSION, ZSORT having count(*) > 1)', (cutoff,)).fetchone()[0])
 
 # Checagem do cursor ZMESSAGECOUNTER (deve dar 0 depois do FIX 4):
 counter_mismatches = con.execute("""
